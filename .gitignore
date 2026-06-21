@@ -1,0 +1,47 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# JavaScript dependencies and builds
+node_modules/
+dist/
+build/
+
+# Java/Gradle local state
+.gradle/
+
+# Flutter/Dart local state
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Test and tool output
+coverage/
+playwright-report/
+test-results/
+
+# Local databases and runtime data
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# IDE and user-local files
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.vscode/settings.json
+*.iml
+
+# Nested Git repository backups
+**/.git.*-backup/

@@ -1,0 +1,10 @@
+package com.developer.dochubbackend.comment.infrastructure;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface CommentRepository extends JpaRepository<CommentEntity, UUID> {
+    List<CommentEntity> findByDocument_IdOrderByCreatedAtAsc(UUID documentId);
+}
