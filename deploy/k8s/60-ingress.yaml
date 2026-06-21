@@ -1,0 +1,28 @@
+# Routes all traffic to the web pods, which serve the SPA and reverse-proxy
+# /api and /ws to the backend (single origin). Assumes an ingress-nginx
+# controller and cert-manager; adjust annotations for your platform.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dochub
+  namespace: dochub
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["dochub.example.com"]
+      secretName: dochub-tls
+  rules:
+    - host: dochub.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dochub-web
+                port:
+                  number: 80

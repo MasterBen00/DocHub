@@ -1,0 +1,68 @@
+# For production prefer a managed PostgreSQL (RDS / Cloud SQL) with PITR backups.
+# This StatefulSet is a self-contained default for clusters without one.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dochub-postgres-data
+  namespace: dochub
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dochub-postgres
+  namespace: dochub
+spec:
+  serviceName: dochub-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dochub-postgres
+  template:
+    metadata:
+      labels:
+        app: dochub-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: collabdoc
+            - name: POSTGRES_USER
+              value: collabdoc
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dochub-secrets
+                  key: COLLABDOC_DATABASE_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "collabdoc", "-d", "collabdoc"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dochub-postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dochub-postgres
+  namespace: dochub
+spec:
+  selector:
+    app: dochub-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

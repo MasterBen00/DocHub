@@ -1,0 +1,79 @@
+# DocHub — full stack in one command:  docker compose up --build
+# Open http://localhost:8088 and sign in with  demo@dochub.local  (use the dev magic link shown on screen).
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: collabdoc
+      POSTGRES_USER: collabdoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-collabdoc}
+    volumes:
+      - dochub-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U collabdoc -d collabdoc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - dochub-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./DocHub-Backend
+    environment:
+      COLLABDOC_DATABASE_URL: jdbc:postgresql://postgres:5432/collabdoc
+      COLLABDOC_DATABASE_USERNAME: collabdoc
+      COLLABDOC_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-collabdoc}
+      COLLABDOC_REDIS_HOST: redis
+      COLLABDOC_REDIS_PORT: 6379
+      # Public URL of the web app — magic links point here.
+      COLLABDOC_APP_URL: ${PUBLIC_URL:-http://localhost:8088}
+      # Allowed browser origins for cross-origin (e.g. Vercel) frontends.
+      # Defaults to the single-origin PUBLIC_URL.
+      COLLABDOC_CORS_ORIGINS: ${CORS_ORIGINS:-${PUBLIC_URL:-http://localhost:8088}}
+      # Sign tokens with a strong secret in production.
+      COLLABDOC_AUTH_JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-secret-for-production}
+      # Cookie security: enable Secure on HTTPS. Use SameSite=None for
+      # cross-origin frontends (requires Secure=true).
+      COLLABDOC_COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COLLABDOC_COOKIE_SAMESITE: ${COOKIE_SAMESITE:-Strict}
+      # Seed a demo workspace on first boot.
+      COLLABDOC_SEED_ENABLED: ${SEED:-true}
+      # Uploaded avatars/images live here (mounted volume below for persistence).
+      COLLABDOC_STORAGE_DIR: /app/data/uploads
+      # Real email delivery (optional): set both to send magic links + notifications via Resend.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-DocHub <login@dochub.local>}
+      # Native push (optional): Firebase Cloud Messaging server key for the Flutter app.
+      COLLABDOC_PUSH_FCM_SERVER_KEY: ${FCM_SERVER_KEY:-}
+      # Distributed tracing (optional): sample rate + OTLP collector endpoint.
+      TRACING_SAMPLE_RATE: ${TRACING_SAMPLE_RATE:-0.0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
+    volumes:
+      - dochub-uploads:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build: ./DocHub-Web
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  dochub-postgres:
+  dochub-redis:
+  dochub-uploads:

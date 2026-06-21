@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (test + image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Run tests (JUnit + Testcontainers)
+        working-directory: DocHub-Backend
+        run: ./gradlew test --no-daemon
+
+      - name: Build backend image
+        working-directory: DocHub-Backend
+        run: docker build -t dochub-backend:ci .
+
+  frontend:
+    name: Frontend (build + unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: DocHub-Web/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: DocHub-Web
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check and build
+        working-directory: DocHub-Web
+        run: pnpm build
+
+      - name: Unit tests
+        working-directory: DocHub-Web
+        run: pnpm test:unit --run
+
+      - name: Build web image
+        working-directory: DocHub-Web
+        run: docker build -t dochub-web:ci .
